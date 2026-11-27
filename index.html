@@ -207,6 +207,7 @@ var STORAGE_KEY = 'blackwood-inn-v1';
 var DAY_BONUS = 10;                     // points for finishing a day
 var RANKS = [ [0,'Rookie'], [240,'Detective'], [480,'Inspector'], [720,'Chief Inspector'] ];
 var PREVIEW = /[?&#]preview-m4rina/.test(location.search + location.hash);   // teacher test link: add #preview-m4rina to the address
+window.addEventListener('hashchange', function(){ if (/preview-m4rina/.test(location.hash) !== PREVIEW) location.reload(); });
 
 /* ------------------------------------------------------------------
    CONTENT — days are added here. A day that is missing shows as
@@ -1738,7 +1739,7 @@ var INSTA = 'https://www.instagram.com/marina.likarchuk/';
 /* Feedback form: paste the link to a free Google Form here. Use {rating} where the stars should go, or leave it out. Empty = the button opens Instagram. */
 var FEEDBACK_URL = '';
 /* Statistics and comments: paste the web app link from Google Apps Script here (see apps-script.gs). Empty = nothing is sent. No names are sent, only a random id. */
-var ANALYTICS_URL = '';
+var ANALYTICS_URL = 'https://script.google.com/macros/s/AKfycbxkK6xxYpwA5LCsM_YeCvUISSbxZLuITRi9ZWp-xcTRbcnnHdjtCRs0lEq-f3b9v6qyAQ/exec';
 function userId(){ try { var v = localStorage.getItem('blackwood-id'); if (!v) { v = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); localStorage.setItem('blackwood-id', v); } return v; } catch (e) { return 'anon'; } }
 function track(ev, data){ if (!ANALYTICS_URL || PREVIEW) return; try { var o = data || {}; o.event = ev; o.id = userId(); o.level = o.level || S.level; fetch(ANALYTICS_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(o), keepalive: true }); } catch (e) {} }
 function feedbackUrl(){ return FEEDBACK_URL ? FEEDBACK_URL.replace('{rating}', encodeURIComponent(S.rating || '')) : INSTA; }
