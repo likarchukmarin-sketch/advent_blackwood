@@ -1741,7 +1741,7 @@ var FEEDBACK_URL = '';
 /* Statistics and comments: paste the web app link from Google Apps Script here (see apps-script.gs). Empty = nothing is sent. No names are sent, only a random id. */
 var ANALYTICS_URL = 'https://script.google.com/macros/s/AKfycbxkK6xxYpwA5LCsM_YeCvUISSbxZLuITRi9ZWp-xcTRbcnnHdjtCRs0lEq-f3b9v6qyAQ/exec';
 function userId(){ try { var v = localStorage.getItem('blackwood-id'); if (!v) { v = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); localStorage.setItem('blackwood-id', v); } return v; } catch (e) { return 'anon'; } }
-function track(ev, data){ if (!ANALYTICS_URL || PREVIEW) return; try { var o = data || {}; o.event = ev; o.id = userId(); o.level = o.level || S.level; fetch(ANALYTICS_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(o), keepalive: true }); } catch (e) {} }
+function track(ev, data){ if (!ANALYTICS_URL) return; try { var o = data || {}; o.event = ev; o.id = (PREVIEW ? 'test-' : '') + userId(); o.level = o.level || S.level; fetch(ANALYTICS_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(o), keepalive: true }).catch(function(){}); } catch (e) {} }
 function feedbackUrl(){ return FEEDBACK_URL ? FEEDBACK_URL.replace('{rating}', encodeURIComponent(S.rating || '')) : INSTA; }
 
 function newFin(){ return { view:'intro', level:S.level, uk:!!S.uk, perm:{ who:shufArr(5), why:shufArr(3), proof:shufArr(3), w:shufArr(3) }, wrongWho:[], whyWrong:[], proofWrong:[], whoMsg:'', msg:'', val:'', wtries:0, scene:null, ending:null, showText:false, playing:false, noaudio:false }; }
@@ -1753,7 +1753,7 @@ function openFinal(){
   fin = newFin(); screen = 'final'; return true;
 }
 function hashCode(s){ var h = 5381, i; for (i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h; }
-function completionCode(name, ending){ var c = hashCode(String(name).toLowerCase().trim() + '|' + ending).toString(36).toUpperCase(); while (c.length < 6) c = '0' + c; return 'BW26-' + c.slice(-6); }
+function completionCode(name, ending){ var c = hashCode(String(name).toLowerCase().trim() + '|' + ending + '|' + userId()).toString(36).toUpperCase(); while (c.length < 6) c = '0' + c; return 'BW26-' + c.slice(-6); }
 function allRes(){ var out = [], d; for (d in S.done) (S.done[d].res || []).forEach(function(r){ out.push({ d:+d, l:r.l, w:r.w, h:r.h }); }); return out; }
 function skillStats(){ var o = {}; SKILLS.forEach(function(s){ o[s] = { n:0, ok:0 }; }); allRes().forEach(function(r){ var s = SKILL[r.l] || 'Reading'; o[s].n++; if (!r.w) o[s].ok++; }); return o; }
 function reviewList(){
@@ -1865,6 +1865,7 @@ function drawCertPNG(im){
   x.fillStyle = '#4A3A18'; x.font = '400 34px ' + SANS; x.fillText('opened all 24 windows and solved the mystery of Blackwood Inn', W / 2, 625);
   x.fillStyle = '#8F2F26'; x.font = '700 64px ' + SERIF; x.fillText(rankFor(totalPoints()), W / 2, 735);
   x.fillStyle = '#4A3A18'; x.font = '400 30px ' + SANS; x.fillText('Verdict: ' + ENDINGS[f.ending].name + '  ·  Level: ' + lvlName(S.done[24].level) + '  ·  ' + totalPoints() + ' points', W / 2, 800);
+  x.fillStyle = '#3B2D0E'; x.font = '700 34px ' + SANS; x.fillText('CODE  ' + f.code, W / 2, 868);
   x.textAlign = 'left'; x.fillStyle = '#1F1707'; x.font = 'italic 700 46px ' + SERIF; x.fillText('Marina Likarchuk', 150, 975);
   x.fillStyle = '#4A3A18'; x.font = '400 26px ' + SANS; x.fillText('English tutor', 150, 1015);
   pngBadge(x, im, W - 260, 960, 150);
@@ -1910,7 +1911,7 @@ function finishFinal(ending){
   if (ending !== 'D') { res.push({ l:'Reading', w:fin.whyWrong.length, h:false }); res.push({ l:'Reading', w:fin.proofWrong.length, h:false }); res.push({ l:'Writing', w:fin.wtries, h:false }); }
   S.done[24] = { pts: ENDINGS[ending].pts, level: fin.level, res: res };
   S.final = { ending: ending, date: new Date().toISOString(), code: completionCode(S.name, ending) };
-  save(); track('final', { ending: ending, level: fin.level, points: totalPoints() }); fin.ending = ending; fin.view = 'end';
+  save(); track('final', { ending: ending, level: fin.level, points: totalPoints(), code: S.final.code }); fin.ending = ending; fin.view = 'end';
 }
 
 function finBack(){ return '<div class="row"><button class="link" data-act="home">' + ICON.back + 'All windows</button><span class="pill on" style="min-height:0;padding:6px 12px;font-size:12px;letter-spacing:.08em">' + lvlName(fin.level).toUpperCase() + '</span></div>'; }
@@ -1958,7 +1959,7 @@ function finalHTML(){
       '<div class="card stack" style="gap:6px"><span class="eyebrow">Detective</span><b style="font-size:20px;font-family:Fraunces,Georgia,serif">' + esc(S.name) + '</b><span style="color:var(--soft);font-size:14px">Level: ' + lvlName(S.done[24].level) + ' · Ending: ' + esc(ENDINGS[f.ending].name) + '</span></div>' +
       '<div class="card stack" style="gap:12px"><span class="eyebrow">Tasks right at the first try</span>' + sk + '</div>' +
       '<div class="card stack" style="gap:8px"><span class="eyebrow">Worth reviewing</span>' + (rv.length ? rv.slice(0, 12).map(function(r){ return '<div style="font-size:14px">Day ' + r.d + ' · ' + esc(DAYS[r.d].title) + ' <span style="color:var(--muted)">(' + r.s + ')</span></div>'; }).join('') : '<div style="font-size:14px">Nothing. Great work!</div>') + '<div style="font-size:13px;color:var(--muted);margin-top:4px">Hints used: ' + hn + '</div></div>' +
-      '<div class="card" style="display:flex;gap:14px;align-items:center"><img class="avatar" alt="" src="photos/marina.jpg" onerror="this.style.display=\'none\'"><div class="stack" style="gap:6px"><span class="eyebrow" style="color:var(--gold)">Want to learn English with me?</span><p style="margin:0;font-size:14px;line-height:1.45">Did you like it? If you did, follow me on Instagram. And if you want to improve your English, write to me about individual lessons.</p></div></div>' +
+      '<div class="card" style="display:flex;gap:14px;align-items:center"><img class="avatar" alt="" src="photos/marina.jpg" onerror="this.style.display=\'none\'"><div class="stack" style="gap:6px"><span class="eyebrow" style="color:var(--gold)">Want to learn English with me?</span><p style="margin:0;font-size:14px;line-height:1.45">Did you like it? If you did, follow me on Instagram. And if you want to improve your English, write to me about individual lessons.</p><p style="margin:0;font-size:14px;line-height:1.45;color:var(--gold);font-weight:600">Finished the case? Send me your certificate on Instagram. I have a small surprise for detectives.</p></div></div>' +
       '<a class="btn btn-gold" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="' + INSTA + '" target="_blank" rel="noopener">Marina on Instagram</a>' +
       '<button class="btn btn-gold" data-act="f-png-report">Save my report as a picture</button>' +
       '<button class="btn" style="background:var(--panel);color:var(--text);border:1px solid var(--line2)" data-act="f-cert">My certificate</button>' +
@@ -1966,9 +1967,9 @@ function finalHTML(){
   } else if (v === 'cert') {
     var f2 = S.final;
     h += finBack() + '<div id="cert" class="cert"><div class="cert-in"><div class="c-eye">BLACKWOOD INN · ' + esc(fmtDate(f2.date).toUpperCase()) + '</div><h2>Certificate of Detection</h2><div class="c-small">This certifies that</div><div class="c-name">' + esc(S.name) + '</div>' +
-      '<div class="c-small">opened all 24 windows and solved the mystery of Blackwood Inn</div><div class="c-rank">' + rankFor(totalPoints()) + '</div><div class="c-small">Verdict: ' + esc(ENDINGS[f2.ending].name) + ' · Level: ' + lvlName(S.done[24].level) + ' · ' + totalPoints() + ' points</div>' +
+      '<div class="c-small">opened all 24 windows and solved the mystery of Blackwood Inn</div><div class="c-rank">' + rankFor(totalPoints()) + '</div><div class="c-small">Verdict: ' + esc(ENDINGS[f2.ending].name) + ' · Level: ' + lvlName(S.done[24].level) + ' · ' + totalPoints() + ' points</div><div class="c-small" style="letter-spacing:.14em;font-weight:700">CODE ' + esc(f2.code) + '</div>' +
       '<div class="c-foot"><div><i>Marina Likarchuk</i><br><span>English tutor</span></div>' + rankBadge(rankIdx(totalPoints()), 72) + '<div style="width:64px"></div></div></div></div>' +
-      '<button class="btn btn-gold no-print" data-act="f-png-cert">Save my certificate as a picture</button><button class="btn no-print" style="background:var(--panel);color:var(--text);border:1px solid var(--line2)" data-act="f-print">Print or save as PDF</button><button class="btn no-print" style="background:var(--panel);color:var(--text);border:1px solid var(--line2)" data-act="f-report">Back to my report</button>';
+      '<button class="btn btn-gold no-print" data-act="f-png-cert">Save my certificate as a picture</button><div class="no-print" style="font-size:14px;color:var(--gold);text-align:center">Send me your certificate on Instagram. I have a small surprise for detectives.</div><button class="btn no-print" style="background:var(--panel);color:var(--text);border:1px solid var(--line2)" data-act="f-print">Print or save as PDF</button><button class="btn no-print" style="background:var(--panel);color:var(--text);border:1px solid var(--line2)" data-act="f-report">Back to my report</button>';
   } else if (v === 'epi') {
     h += finBack() + finHead('Epilogue') + '<img class="photo" alt="" src="photos/epilogue-dawn.jpg" onerror="this.style.display=\'none\'">' +
       '<div class="card stack" style="gap:10px"><span class="eyebrow" style="color:var(--redtxt)">25 December · dawn</span><p>The porter gives you a folded paper. “It was in Edmund’s jacket,” he says.</p><div class="paper" style="font-family:Fraunces,Georgia,serif;font-size:15px">' + fx(FT.letter).map(function(p){ return '<div>' + esc(p) + '</div>'; }).join('') + '</div>' + finUk(FTU.letter) + finPara(fx(FT.porter)) + finUk(FTU.porter) + '</div>' +
